@@ -17,6 +17,9 @@
 
 package com.tencent.polaris.plugins.stat.prometheus.plugin;
 
+import com.sun.net.httpserver.Headers;
+import com.sun.net.httpserver.HttpContext;
+import com.sun.net.httpserver.HttpExchange;
 import com.tencent.polaris.api.plugin.compose.Extensions;
 import com.tencent.polaris.api.plugin.impl.PluginManager;
 import com.tencent.polaris.api.plugin.loadbalance.LoadBalancer;
@@ -53,13 +56,17 @@ import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnitRunner;
 import org.slf4j.Logger;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -68,6 +75,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 @RunWith(MockitoJUnitRunner.Silent.class)
@@ -110,6 +118,40 @@ public class PrometheusReporterTest {
         LoadBalancer weightedRandomBalance = new WeightedRoundRobinBalance();
         Mockito.when(extensions.getPlugins()).thenReturn(pluginManager);
         Mockito.when(extensions.getPlugins().getPlugin(Mockito.any(), Mockito.any())).thenReturn(weightedRandomBalance);
+    }
+
+    /** 验证同一 MCP 入口的两个工具在拉取时分别计数，其他调用类型保留原方法和类型标签。 */
+    @Test
+    public void testPullSeparatesToolsOnTheSameEndpoint() throws IOException {
+        handler.destroy();
+        PrometheusReporter reporter = new PrometheusReporter();
+        PrometheusHandlerConfig config = new PrometheusHandlerConfig();
+        config.setType("pull");
+        reporter.setConfig(config);
+        reporter.setEnable(true);
+        ScheduledExecutorService scheduler = Mockito.mock(ScheduledExecutorService.class);
+        reporter.setExecutorService(scheduler);
+        reporter.initHandle();
+        ArgumentCaptor<Runnable> aggregation = ArgumentCaptor.forClass(Runnable.class);
+        Mockito.verify(scheduler).scheduleWithFixedDelay(aggregation.capture(),
+                Mockito.anyLong(), Mockito.anyLong(), Mockito.eq(TimeUnit.MILLISECONDS));
+        collectCall(reporter, InstanceType.MCP, "/mcp", "lookup");
+        collectCall(reporter, InstanceType.MCP, "/mcp", "summarize");
+        collectCall(reporter, InstanceType.MCP, "/mcp", "lookup");
+        collectCall(reporter, InstanceType.A2A, "call", null);
+        collectCall(reporter, InstanceType.MICROSERVICE, "/api", null);
+
+        aggregation.getValue().run();
+        String metrics = scrapeMetrics(reporter);
+
+        assertToolCount(metrics, "lookup", 2);
+        assertToolCount(metrics, "summarize", 1);
+        Assertions.assertThat(metrics).containsPattern("(?m)^upstream_rq_total\\{.*callee_method=\"/mcp\".*"
+                + "callee_instance_type=\"mcp\".*callee_tool=\"lookup\".*} 2\\.0$")
+                .containsPattern("(?m)^upstream_rq_total\\{.*callee_method=\"call\".*"
+                        + "callee_instance_type=\"a2a\".*callee_tool=\"__NULL__\".*} 1\\.0$")
+                .containsPattern("(?m)^upstream_rq_total\\{.*callee_method=\"/api\".*"
+                        + "callee_instance_type=\"microservice\".*callee_tool=\"__NULL__\".*} 1\\.0$");
     }
 
     /** 验证微服务、MCP 和 A2A 混合上报时各自的请求方法、URL 分组与指标标签。 */
@@ -170,6 +212,21 @@ public class PrometheusReporterTest {
             assertToolCount(takePush(gateway, "PUT", "/callee_instance_type/mcp", true), "lookup", 2);
             takePush(gateway, "PUT", "/callee_instance_type/agent", true);
         }
+    }
+
+    private static String scrapeMetrics(PrometheusReporter reporter) throws IOException {
+        HttpExchange exchange = Mockito.mock(HttpExchange.class);
+        HttpContext context = Mockito.mock(HttpContext.class);
+        ByteArrayOutputStream response = new ByteArrayOutputStream();
+        Mockito.when(exchange.getHttpContext()).thenReturn(context);
+        Mockito.when(context.getPath()).thenReturn("/metrics");
+        Mockito.when(exchange.getRequestURI()).thenReturn(URI.create("/metrics"));
+        Mockito.when(exchange.getRequestHeaders()).thenReturn(new Headers());
+        Mockito.when(exchange.getResponseHeaders()).thenReturn(new Headers());
+        Mockito.when(exchange.getResponseBody()).thenReturn(response);
+        reporter.getHandlers().get("/metrics").handle(exchange);
+        Mockito.verify(exchange).sendResponseHeaders(Mockito.eq(200), Mockito.anyLong());
+        return new String(response.toByteArray(), StandardCharsets.UTF_8);
     }
 
     private PrometheusReporter newPushReporter(MockWebServer gateway, boolean gzip) throws Exception {

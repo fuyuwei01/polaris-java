@@ -90,6 +90,8 @@ public class PrometheusReporter implements StatReporter, PluginConfigProvider, H
 
     private static final String CALLEE_TOOL = "callee_tool";
 
+    private static final String[] PULL_CALL_LABEL_ORDER = pullCallLabelOrder();
+
     private final TypedCallPush mcpPush = new TypedCallPush("mcp", true);
 
     private final TypedCallPush agentPush = new TypedCallPush("agent", false);
@@ -210,6 +212,9 @@ public class PrometheusReporter implements StatReporter, PluginConfigProvider, H
         } else if (push && instanceGauge.getInstanceType() == InstanceType.A2A) {
             agentPush.collect(instanceGauge, labels);
         } else if (null != container && null != container.getInsCollector()) {
+            if (instanceGauge.getInstanceType() == InstanceType.MCP) {
+                CommonHandler.addLabel(CALLEE_TOOL, instanceGauge.getTool(), labels);
+            }
             container.getInsCollector().collectStatInfo(instanceGauge, labels,
                     MetricValueAggregationStrategyCollections.SERVICE_CALL_STRATEGY);
         }
@@ -299,6 +304,7 @@ public class PrometheusReporter implements StatReporter, PluginConfigProvider, H
         if (port == 0) {
             port = DEFAULT_MIN_PULL_PORT;
         }
+        initPullCallMetrics();
         handlers = new HashMap<>();
         HttpMetricHandler metricHandler = new HttpMetricHandler(promRegistry);
         handlers.put("/-/healthy", metricHandler);
@@ -316,10 +322,26 @@ public class PrometheusReporter implements StatReporter, PluginConfigProvider, H
         }
     }
 
+    private static String[] pullCallLabelOrder() {
+        String[] baseLabels = SystemMetricLabelOrder.INSTANCE_GAUGE_LABEL_ORDER;
+        String[] pullLabels = Arrays.copyOf(baseLabels, baseLabels.length + 1);
+        pullLabels[baseLabels.length] = CALLEE_TOOL;
+        return pullLabels;
+    }
+
+    private void initPullCallMetrics() {
+        MetricValueAggregationStrategy<?>[] strategies =
+                MetricValueAggregationStrategyCollections.SERVICE_CALL_STRATEGY;
+        for (MetricValueAggregationStrategy<?> strategy : strategies) {
+            promRegistry.unregister(sampleMapping.get(strategy.getStrategyName()));
+        }
+        initSampleMapping(strategies, PULL_CALL_LABEL_ORDER);
+    }
+
     private void doAggregation() {
         CommonHandler.putDataFromContainerInOrder(sampleMapping, container.getInsCollector(),
                 container.getInsCollector().getCurrentRevision(),
-                SystemMetricLabelOrder.INSTANCE_GAUGE_LABEL_ORDER);
+                PULL_CALL_LABEL_ORDER);
         CommonHandler.putDataFromContainerInOrder(sampleMapping, container.getCircuitBreakerCollector(),
                 0,
                 SystemMetricLabelOrder.CIRCUIT_BREAKER_LABEL_ORDER);
