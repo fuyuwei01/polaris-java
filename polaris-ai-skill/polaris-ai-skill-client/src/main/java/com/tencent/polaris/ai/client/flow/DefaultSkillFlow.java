@@ -101,10 +101,12 @@ public class DefaultSkillFlow implements SkillFlow {
         SkillGetResponse result;
         try {
             result = skillConnector.getSkill(request);
-            LOG.debug("get skill from remote finished, namespace={}, name={}, requestVersion={}, resolvedVersion={}, "
-                            + "code={}, contentLength={}", request.getNamespace(), request.getName(),
-                    request.getVersion(), resolveGetVersion(request, result), result.getCode(),
-                    result.getContent() == null ? 0 : result.getContent().length());
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("get skill from remote finished, namespace={}, name={}, requestVersion={}, "
+                                + "resolvedVersion={}, code={}, contentLength={}", request.getNamespace(),
+                        request.getName(), request.getVersion(), resolveGetVersion(request, result),
+                        result.getCode(), result.getContent() == null ? 0 : result.getContent().length());
+            }
             persistGetSuccess(request, result);
         } catch (PolarisException exception) {
             LOG.warn("get skill remote failed, namespace={}, name={}, requestVersion={}, code={}, fallbackEnabled={}, "
@@ -130,11 +132,14 @@ public class DefaultSkillFlow implements SkillFlow {
         long startTime = System.currentTimeMillis();
         try {
             SkillListResponse result = skillConnector.listSkills(request);
-            LOG.debug("list skills finished, namespace={}, name={}, tag={}, owner={}, scope={}, keyword={}, code={}, "
-                            + "total={}, returned={}, cost={}ms", request.getNamespace(), request.getName(),
-                    request.getTag(), request.getOwner(), request.getScope(), request.getKeyword(), result.getCode(),
-                    result.getTotal(), result.getResources() == null ? 0 : result.getResources().size(),
-                    System.currentTimeMillis() - startTime);
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("list skills finished, namespace={}, name={}, tag={}, owner={}, scope={}, keyword={}, "
+                                + "code={}, total={}, returned={}, cost={}ms", request.getNamespace(),
+                        request.getName(), request.getTag(), request.getOwner(), request.getScope(),
+                        request.getKeyword(), result.getCode(), result.getTotal(),
+                        result.getResources() == null ? 0 : result.getResources().size(),
+                        System.currentTimeMillis() - startTime);
+            }
             return result;
         } catch (PolarisException exception) {
             LOG.warn("list skills failed, namespace={}, name={}, tag={}, owner={}, scope={}, keyword={}, cost={}ms",
@@ -153,13 +158,15 @@ public class DefaultSkillFlow implements SkillFlow {
         SkillDownloadResponse result;
         try {
             result = skillConnector.downloadSkill(request);
-            LOG.debug("download skill from remote finished, namespace={}, name={}, requestVersion={}, "
-                            + "resolvedVersion={}, format={}, code={}, filename={}, totalSize={}, contentLength={}, "
-                            + "zipBytes={}", request.getNamespace(), request.getName(), request.getVersion(),
-                    resolveDownloadVersion(request, result), normalizeFormat(request.getFormat()), result.getCode(),
-                    result.getFilename(), result.getTotalSize(),
-                    result.getContent() == null ? 0 : result.getContent().length(),
-                    result.getZipContent() == null ? 0 : result.getZipContent().length);
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("download skill from remote finished, namespace={}, name={}, requestVersion={}, "
+                                + "resolvedVersion={}, format={}, code={}, filename={}, totalSize={}, "
+                                + "contentLength={}, zipBytes={}", request.getNamespace(), request.getName(),
+                        request.getVersion(), resolveDownloadVersion(request, result),
+                        normalizeFormat(request.getFormat()), result.getCode(), result.getFilename(),
+                        result.getTotalSize(), result.getContent() == null ? 0 : result.getContent().length(),
+                        result.getZipContent() == null ? 0 : result.getZipContent().length);
+            }
             persistDownloadSuccess(request, result);
         } catch (PolarisException exception) {
             LOG.warn("download skill remote failed, namespace={}, name={}, requestVersion={}, format={}, code={}, "
@@ -194,15 +201,21 @@ public class DefaultSkillFlow implements SkillFlow {
                 persistentHandler.asyncSaveGetSkill(request.getNamespace(), request.getName(), version, response);
                 saveActiveIfNeeded(request.getNamespace(), request.getName(), request.getVersion(), version);
             } else {
-                LOG.debug("skip persisting get skill because version is blank, namespace={}, name={}, code={}",
-                        request.getNamespace(), request.getName(), response.getCode());
+                if (LOG.isDebugEnabled()) {
+                    LOG.debug("skip persisting get skill because version is blank, namespace={}, name={}, code={}",
+                            request.getNamespace(), request.getName(), response.getCode());
+                }
             }
         } else if (persistentHandler == null) {
-            LOG.debug("skip persisting get skill because persist handler is unavailable, namespace={}, name={}, "
-                    + "code={}", request.getNamespace(), request.getName(), response.getCode());
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("skip persisting get skill because persist handler is unavailable, namespace={}, name={}, "
+                                + "code={}", request.getNamespace(), request.getName(), response.getCode());
+            }
         } else {
-            LOG.debug("skip persisting get skill because response is unsuccessful, namespace={}, name={}, code={}",
-                    request.getNamespace(), request.getName(), response.getCode());
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("skip persisting get skill because response is unsuccessful, namespace={}, name={}, "
+                                + "code={}", request.getNamespace(), request.getName(), response.getCode());
+            }
         }
     }
 
@@ -218,18 +231,24 @@ public class DefaultSkillFlow implements SkillFlow {
                         response);
                 saveActiveIfNeeded(request.getNamespace(), request.getName(), request.getVersion(), version);
             } else {
-                LOG.debug("skip persisting download skill because version is blank, namespace={}, name={}, format={}, "
-                        + "code={}", request.getNamespace(), request.getName(), normalizeFormat(request.getFormat()),
-                        response.getCode());
+                if (LOG.isDebugEnabled()) {
+                    LOG.debug("skip persisting download skill because version is blank, namespace={}, name={}, "
+                                    + "format={}, code={}", request.getNamespace(), request.getName(),
+                            normalizeFormat(request.getFormat()), response.getCode());
+                }
             }
         } else if (persistentHandler == null) {
-            LOG.debug("skip persisting download skill because persist handler is unavailable, namespace={}, name={}, "
-                            + "format={}, code={}", request.getNamespace(), request.getName(),
-                    normalizeFormat(request.getFormat()), response.getCode());
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("skip persisting download skill because persist handler is unavailable, namespace={}, "
+                                + "name={}, format={}, code={}", request.getNamespace(), request.getName(),
+                        normalizeFormat(request.getFormat()), response.getCode());
+            }
         } else {
-            LOG.debug("skip persisting download skill because response is unsuccessful, namespace={}, name={}, "
-                            + "format={}, code={}", request.getNamespace(), request.getName(),
-                    normalizeFormat(request.getFormat()), response.getCode());
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("skip persisting download skill because response is unsuccessful, namespace={}, name={}, "
+                                + "format={}, code={}", request.getNamespace(), request.getName(),
+                        normalizeFormat(request.getFormat()), response.getCode());
+            }
         }
     }
 
@@ -255,9 +274,12 @@ public class DefaultSkillFlow implements SkillFlow {
                         + "requestVersion={}", request.getNamespace(), request.getName(), request.getVersion());
             }
         } else {
-            LOG.debug("skip get skill local fallback, namespace={}, name={}, requestVersion={}, fallbackEnabled={}, "
-                            + "persistReady={}, errorCode={}", request.getNamespace(), request.getName(),
-                    request.getVersion(), fallbackToLocalCache, persistentHandler != null, exception.getCode());
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("skip get skill local fallback, namespace={}, name={}, requestVersion={}, "
+                                + "fallbackEnabled={}, persistReady={}, errorCode={}", request.getNamespace(),
+                        request.getName(), request.getVersion(), fallbackToLocalCache,
+                        persistentHandler != null, exception.getCode());
+            }
         }
         return result;
     }
@@ -286,10 +308,12 @@ public class DefaultSkillFlow implements SkillFlow {
                         request.getVersion(), normalizeFormat(request.getFormat()));
             }
         } else {
-            LOG.debug("skip download skill local fallback, namespace={}, name={}, requestVersion={}, format={}, "
-                            + "fallbackEnabled={}, persistReady={}, errorCode={}", request.getNamespace(),
-                    request.getName(), request.getVersion(), normalizeFormat(request.getFormat()),
-                    fallbackToLocalCache, persistentHandler != null, exception.getCode());
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("skip download skill local fallback, namespace={}, name={}, requestVersion={}, format={}, "
+                                + "fallbackEnabled={}, persistReady={}, errorCode={}", request.getNamespace(),
+                        request.getName(), request.getVersion(), normalizeFormat(request.getFormat()),
+                        fallbackToLocalCache, persistentHandler != null, exception.getCode());
+            }
         }
         return result;
     }
@@ -306,8 +330,10 @@ public class DefaultSkillFlow implements SkillFlow {
      */
     private void saveActiveIfNeeded(String namespace, String name, String requestVersion, String resolvedVersion) {
         if (StringUtils.isBlank(requestVersion) && StringUtils.isNotBlank(resolvedVersion)) {
-            LOG.debug("save active skill version, namespace={}, name={}, version={}", namespace, name,
-                    resolvedVersion);
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("save active skill version, namespace={}, name={}, version={}", namespace, name,
+                        resolvedVersion);
+            }
             persistentHandler.asyncSaveActiveVersion(namespace, name, resolvedVersion);
         }
     }

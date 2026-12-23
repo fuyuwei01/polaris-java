@@ -110,16 +110,21 @@ public class PolarisSkillConnector implements SkillConnector {
         SkillGetResponse result;
         try {
             connection = connectionManager.getConnection(OP_GET_SKILL, SKILL_CLUSTER);
-            LOG.debug("start to get skill, namespace={}, name={}, version={}, connection={}",
-                    request.getNamespace(), request.getName(), request.getVersion(), getConnectionInfo(connection));
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("start to get skill, namespace={}, name={}, version={}, connection={}",
+                        request.getNamespace(), request.getName(), request.getVersion(),
+                        getConnectionInfo(connection));
+            }
             PolarisSkillGrpc.PolarisSkillBlockingStub stub = newStub(connection);
             stub = withDeadline(stub, connectorConfig.getMessageTimeout());
             PolarisSkillGRPCService.GetSkillResponse proto = stub.getSkill(SkillProtoConverter.toGetRequest(request));
             result = handleGetResponse(proto);
-            LOG.debug("finish get skill, namespace={}, name={}, requestVersion={}, responseVersion={}, code={}, "
-                            + "cost={}ms, contentLength={}", request.getNamespace(), request.getName(),
-                    request.getVersion(), getResponseVersion(result), result.getCode(),
-                    System.currentTimeMillis() - startTime, getContentLength(result.getContent()));
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("finish get skill, namespace={}, name={}, requestVersion={}, responseVersion={}, code={}, "
+                                + "cost={}ms, contentLength={}", request.getNamespace(), request.getName(),
+                        request.getVersion(), getResponseVersion(result), result.getCode(),
+                        System.currentTimeMillis() - startTime, getContentLength(result.getContent()));
+            }
         } catch (Throwable throwable) {
             LOG.warn("fail to get skill, namespace={}, name={}, version={}, connection={}, serverCode={}, "
                             + "errorCode={}, cost={}ms, error={}", request.getNamespace(),
@@ -141,20 +146,24 @@ public class PolarisSkillConnector implements SkillConnector {
         SkillListResponse result;
         try {
             connection = connectionManager.getConnection(OP_LIST_SKILLS, SKILL_CLUSTER);
-            LOG.debug("start to list skills, namespace={}, name={}, tag={}, owner={}, scope={}, keyword={}, "
-                            + "orderBy={}, orderType={}, offset={}, limit={}, connection={}",
-                    request.getNamespace(), request.getName(), request.getTag(), request.getOwner(),
-                    request.getScope(), request.getKeyword(), request.getOrderBy(), request.getOrderType(),
-                    request.getOffset(), request.getLimit(), getConnectionInfo(connection));
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("start to list skills, namespace={}, name={}, tag={}, owner={}, scope={}, keyword={}, "
+                                + "orderBy={}, orderType={}, offset={}, limit={}, connection={}",
+                        request.getNamespace(), request.getName(), request.getTag(), request.getOwner(),
+                        request.getScope(), request.getKeyword(), request.getOrderBy(), request.getOrderType(),
+                        request.getOffset(), request.getLimit(), getConnectionInfo(connection));
+            }
             PolarisSkillGrpc.PolarisSkillBlockingStub stub = newStub(connection);
             stub = withDeadline(stub, connectorConfig.getMessageTimeout());
             PolarisSkillGRPCService.ListSkillsResponse proto =
                     stub.getSkillList(SkillProtoConverter.toListRequest(request));
             result = handleListResponse(proto);
-            LOG.debug("finish list skills, namespace={}, name={}, code={}, total={}, returned={}, cost={}ms",
-                    request.getNamespace(), request.getName(), result.getCode(), result.getTotal(),
-                    result.getResources() == null ? 0 : result.getResources().size(),
-                    System.currentTimeMillis() - startTime);
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("finish list skills, namespace={}, name={}, code={}, total={}, returned={}, cost={}ms",
+                        request.getNamespace(), request.getName(), result.getCode(), result.getTotal(),
+                        result.getResources() == null ? 0 : result.getResources().size(),
+                        System.currentTimeMillis() - startTime);
+            }
         } catch (Throwable throwable) {
             LOG.warn("fail to list skills, namespace={}, name={}, tag={}, owner={}, scope={}, keyword={}, "
                             + "connection={}, serverCode={}, errorCode={}, cost={}ms, error={}",
@@ -178,20 +187,25 @@ public class PolarisSkillConnector implements SkillConnector {
         SkillDownloadResponse result;
         try {
             connection = connectionManager.getConnection(OP_DOWNLOAD_SKILL, SKILL_CLUSTER);
-            LOG.debug("start to download skill, namespace={}, name={}, version={}, tag={}, format={}, timeout={}ms, "
-                            + "connection={}", request.getNamespace(), request.getName(), request.getVersion(),
-                    request.getTag(), request.getFormat(), timeout, getConnectionInfo(connection));
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("start to download skill, namespace={}, name={}, version={}, tag={}, format={}, "
+                                + "timeout={}ms, connection={}", request.getNamespace(), request.getName(),
+                        request.getVersion(), request.getTag(), request.getFormat(), timeout,
+                        getConnectionInfo(connection));
+            }
             PolarisSkillGrpc.PolarisSkillBlockingStub stub = newStub(connection);
             stub = withDeadline(stub, timeout);
             Iterator<PolarisSkillGRPCService.DownloadSkillResponse> iterator =
                     stub.downloadSkill(SkillProtoConverter.toDownloadRequest(request));
             result = handleDownloadResponse(SkillProtoConverter.assembleDownload(iterator));
-            LOG.debug("finish download skill, namespace={}, name={}, requestVersion={}, responseVersion={}, format={}, "
-                            + "code={}, filename={}, totalSize={}, zipBytes={}, contentLength={}, cost={}ms",
-                    request.getNamespace(), request.getName(), request.getVersion(), result.getVersion(),
-                    request.getFormat(), result.getCode(), result.getFilename(), result.getTotalSize(),
-                    result.getZipContent() == null ? 0 : result.getZipContent().length,
-                    getContentLength(result.getContent()), System.currentTimeMillis() - startTime);
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("finish download skill, namespace={}, name={}, requestVersion={}, responseVersion={}, "
+                                + "format={}, code={}, filename={}, totalSize={}, zipBytes={}, contentLength={}, "
+                                + "cost={}ms", request.getNamespace(), request.getName(), request.getVersion(),
+                        result.getVersion(), request.getFormat(), result.getCode(), result.getFilename(),
+                        result.getTotalSize(), result.getZipContent() == null ? 0 : result.getZipContent().length,
+                        getContentLength(result.getContent()), System.currentTimeMillis() - startTime);
+            }
         } catch (Throwable throwable) {
             LOG.warn("fail to download skill, namespace={}, name={}, version={}, format={}, timeout={}ms, "
                             + "connection={}, serverCode={}, errorCode={}, cost={}ms, error={}",
