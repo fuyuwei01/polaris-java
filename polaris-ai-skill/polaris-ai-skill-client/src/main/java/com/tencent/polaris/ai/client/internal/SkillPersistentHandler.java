@@ -405,19 +405,12 @@ public class SkillPersistentHandler {
     private void writeYaml(Path path, Object value) {
         int retryTimes = 0;
         boolean success = false;
-        IOException lastException = null;
         while (retryTimes <= maxWriteRetry && !success) {
             retryTimes++;
-            try {
-                success = doWriteYaml(path, value);
-            } catch (IOException e) {
-                lastException = e;
-                LOG.warn("fail to write skill yaml {}, attempt={}, remainingRetries={}, error={}", path,
-                        retryTimes, Math.max(maxWriteRetry - retryTimes + 1, 0), e.getMessage());
-            }
+            success = doWriteYaml(path, value);
         }
         if (!success) {
-            LOG.error("fail to persist skill file {} after {} attempts", path, retryTimes, lastException);
+            LOG.error("fail to persist skill file {} after retry {}", path, retryTimes);
         } else {
             if (LOG.isDebugEnabled()) {
                 LOG.debug("persist skill file success, path={}, attempts={}", path, retryTimes);
@@ -425,12 +418,24 @@ public class SkillPersistentHandler {
         }
     }
 
-    private boolean doWriteYaml(Path path, Object value) throws IOException {
-        ensureParent(path);
-        Path tmpPath = path.resolveSibling(path.getFileName().toString() + ".tmp");
-        YAML_MAPPER.writeValue(tmpPath.toFile(), value);
-        Files.move(tmpPath, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        return true;
+    private boolean doWriteYaml(Path path, Object value) {
+        boolean success = false;
+        if (LOG.isDebugEnabled()) {
+            LOG.debug("start to write skill yaml, path={}", path);
+        }
+        try {
+            ensureParent(path);
+            Path tmpPath = path.resolveSibling(path.getFileName().toString() + ".tmp");
+            YAML_MAPPER.writeValue(tmpPath.toFile(), value);
+            Files.move(tmpPath, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            success = true;
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("write skill yaml success, path={}", path);
+            }
+        } catch (IOException e) {
+            LOG.error("fail to write skill yaml {}", path, e);
+        }
+        return success;
     }
 
     private void writeBytes(Path path, byte[] data) {
